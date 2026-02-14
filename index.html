@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Terminal Silence - Silent Stun Patch</title>
+    <style>
+        body { margin: 0; background: #000; display: flex; justify-content: center; align-items: center; height: 100vh; color: #fff; font-family: 'Courier New', monospace; overflow: hidden; }
+        #game-container { position: relative; width: 800px; height: 600px; border: 4px solid #333; box-shadow: 0 0 50px rgba(0,255,0,0.1); }
+        canvas { background: #000; cursor: crosshair; }
+        
+        #home-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; text-align: center;
+        }
+        h1 { font-size: 60px; letter-spacing: 15px; margin: 0; width: 100%; }
+        
+        #mute-btn {
+            position: absolute; bottom: 20px; right: 20px;
+            background: transparent; border: 1px solid #666; color: #666;
+            padding: 5px 10px; cursor: pointer; font-family: 'Courier New';
+        }
+
+        #help-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.98); display: none; z-index: 100;
+            flex-direction: column; justify-content: center; align-items: center;
+        }
+        .manual-frame {
+            width: 700px; max-height: 85%; border: 2px solid #0f0; background: #050505;
+            padding: 25px; display: flex; flex-direction: column; box-shadow: 0 0 30px rgba(0,255,0,0.2);
+        }
+        .manual-header { font-size: 28px; font-weight: bold; border-bottom: 2px solid #0f0; padding-bottom: 10px; margin-bottom: 15px; color: #0f0; text-align: center; }
+        
+        .scroll-content { overflow-y: auto; padding-right: 15px; }
+        .scroll-content::-webkit-scrollbar { width: 8px; }
+        .scroll-content::-webkit-scrollbar-thumb { background: #0f0; }
+
+        .section { margin-bottom: 20px; border-bottom: 1px solid #222; padding-bottom: 15px; }
+        h3 { margin: 0 0 10px 0; color: #0f0; font-size: 18px; text-transform: uppercase; }
+        p, li { font-size: 14px; color: #ccc; line-height: 1.5; margin: 5px 0; }
+        
+        .key-btn { background: #0f0; color: #000; padding: 1px 6px; font-weight: bold; border-radius: 3px; }
+        .gold { color: #d4af37; font-weight: bold; }
+        .red { color: #ff4444; font-weight: bold; }
+
+        .menu-btn { background: transparent; border: 2px solid #fff; color: #fff; padding: 12px 25px; font-size: 16px; font-family: 'Courier New', monospace; cursor: pointer; transition: 0.3s; margin: 10px; }
+        .menu-btn:hover { background: #fff; color: #000; }
+        .btn-green { border-color: #0f0; color: #0f0; }
+
+        #ui { position: absolute; top: 20px; left: 20px; pointer-events: none; z-index: 5; visibility: hidden; }
+        .stat { font-size: 18px; margin-bottom: 5px; color: #0f0; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="home-screen">
+            <h1>TERMINAL SILENCE</h1>
+            <p style="opacity:0.5">V7.2 - RULES & UI UPDATE</p>
+            <div class="mode-group">
+                <button class="menu-btn" onclick="startGame('easy')">EASY</button>
+                <button class="menu-btn" onclick="startGame('medium')">NORMAL</button>
+                <button class="menu-btn" onclick="startGame('hard')">HARD</button>
+            </div>
+            <button class="menu-btn btn-green" onclick="toggleHelp(true)">READ THE RULES</button>
+            <button id="mute-btn" onclick="toggleMute()">SOUND: ON</button>
+        </div>
+
+        <div id="help-overlay">
+            <div class="manual-frame">
+                <div class="manual-header">OFFICIAL GAME RULES</div>
+                <div class="scroll-content">
+                    
+                    <div class="section">
+                        <h3>1. The Goal</h3>
+                        <p>To escape, you must collect every <span class="gold">Power Cell</span> (the white blocks) on the map. Clear <span class="gold">5 Zones</span> to win the game.</p>
+                    </div>
+
+                    <div class="section">
+                        <h3>2. The Controls</h3>
+                        <ul>
+                            <li><span class="key-btn">W,A,S,D</span> to move your character.</li>
+                            <li><span class="key-btn">MOUSE</span> to aim your flashlight beam.</li>
+                            <li><span class="key-btn">SPACE</span> to use your <span class="gold">Ion Pulse</span> ability.</li>
+                            <li><span class="key-btn">R</span> to Restart level | <span class="key-btn">E</span> to Exit to Menu.</li>
+                        </ul>
+                    </div>
+
+                    <div class="section">
+                        <h3>3. Survival (Power)</h3>
+                        <p>Your suit's power constantly drains. If it hits <span class="red">0%</span>, you lose.</p>
+                        <ul>
+                            <li>Picking up a Cell gives you <span class="gold">10% Power</span>.</li>
+                            <li>Using the Pulse ability costs <span class="red">10% Power</span> (6% on Hard).</li>
+                        </ul>
+                    </div>
+
+                    <div class="section">
+                        <h3>4. The Stalker (Red Square)</h3>
+                        <p>The Stalker is always following you. He gets faster as you advance.</p>
+                        <ul>
+                            <li><span class="gold">STUNNING:</span> Point your light directly at him to freeze him. His footsteps will stop while he is in your beam.</li>
+                            <li><span class="gold">SOUND:</span> Listen to his footsteps to judge his distance.</li>
+                            <li><span class="red">DEATH:</span> If he touches you, it's game over.</li>
+                        </ul>
+                    </div>
+
+                    <div class="section">
+                        <h3>5. Special Ability: ION PULSE</h3>
+                        <p>Press <span class="key-btn">SPACE</span> to flash the entire map. This reveals all Cells and Walls for a split second so you can plan your route.</p>
+                    </div>
+
+                </div>
+                <button class="menu-btn btn-green" style="width: 100%; margin-top: 15px;" onclick="toggleHelp(false)">Got It!</button>
+            </div>
+        </div>
+
+        <div id="ui">
+            <div id="lvl" class="stat">ZONE: 1/5</div>
+            <div id="bat" class="stat">POWER: 100%</div>
+            <div id="cnt" class="stat">CELLS: 0/5</div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+<script>
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+let isMuted = false;
+
+function initAudio() { 
+    if (!audioCtx) {
+        audioCtx = new AudioContext();
+    } else if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function toggleMute() {
+    isMuted = !isMuted;
+    document.getElementById('mute-btn').innerText = isMuted ? "SOUND: OFF" : "SOUND: ON";
+}
+
+function playSound(freq, type, duration, vol, pan = 0) {
+    if (!audioCtx || isMuted) return;
+    try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const panNode = audioCtx.createStereoPanner();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        panNode.pan.setValueAtTime(pan, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(panNode);
+        panNode.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    } catch(e) {}
+}
+
+let footstepTimer = 0;
+function playFootstep(dist, angle) {
+    let vol = Math.max(0.05, 0.4 * (1 - (dist / 1200))); 
+    let pan = Math.cos(angle); 
+    let pitch = 60 + Math.max(0, 40 * (1 - (dist / 800)));
+    playSound(pitch, 'sine', 0.25, vol, pan);
+}
+
+function playPulseSound() { playSound(60, 'square', 0.5, 0.2); }
+function playCollectSound() { playSound(880, 'sine', 0.1, 0.1); }
+function playStunSound() { if (Math.random() > 0.85) playSound(150, 'sawtooth', 0.05, 0.02); }
+function playDeathSound() { playSound(100, 'sawtooth', 1.0, 0.3); }
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const homeScreen = document.getElementById('home-screen');
+const helpOverlay = document.getElementById('help-overlay');
+const ui = document.getElementById('ui');
+canvas.width = 800; canvas.height = 600;
+
+let player = { x: 400, y: 300, size: 8, speed: 3.5 };
+let enemy = { x: 50, y: 50, size: 18, speed: 1.5 };
+let batteries = [], walls = [], keys = {}, mouse = { x: 0, y: 0 };
+let level = 1, batteryLife = 100, collected = 0, gameOver = false, deathReason = "";
+let isPlaying = false, gameMode = 'medium', loopStarted = false;
+let beamLen = 350, beamWid = 0.3, drainBase = 0.08, shake = 0, pulseActive = false, pulseCost = 10;
+
+function toggleHelp(show) { initAudio(); helpOverlay.style.display = show ? 'flex' : 'none'; }
+
+function startGame(mode) {
+    initAudio();
+    gameMode = mode;
+    homeScreen.style.display = 'none';
+    ui.style.visibility = 'visible';
+    isPlaying = true;
+    level = 1;
+    if(mode === 'easy') { beamLen = 500; beamWid = 0.5; drainBase = 0.04; pulseCost = 10; } 
+    else if(mode === 'medium') { beamLen = 350; beamWid = 0.3; drainBase = 0.08; pulseCost = 10; } 
+    else if(mode === 'hard') { beamLen = 250; beamWid = 0.28; drainBase = 0.10; pulseCost = 6; }
+    spawnLevel();
+    if (!loopStarted) { loopStarted = true; gameLoop(); }
+}
+
+function returnToMenu() { 
+    isPlaying = false; 
+    gameOver = false; 
+    footstepTimer = 0;
+    homeScreen.style.display = 'flex'; 
+    ui.style.visibility = 'hidden'; 
+}
+
+function checkWall(x, y, size) {
+    let h = size / 2;
+    for (let w of walls) { if (x + h > w.x && x - h < w.x + w.w && y + h > w.y && y - h < w.y + w.h) return true; }
+    return false;
+}
+
+function spawnLevel() {
+    batteries = []; walls = []; collected = 0; batteryLife = 100; gameOver = false;
+    let wallCount = Math.min(15, 7 + (level * 2));
+    for(let i=0; i<wallCount; i++) { walls.push({ x: Math.random()*600+100, y: Math.random()*400+100, w: Math.random()*100+40, h: Math.random()*100+40 }); }
+    let pValid = false;
+    while(!pValid) { player.x = Math.random()*700+50; player.y = Math.random()*500+50; if(!checkWall(player.x, player.y, 30)) pValid = true; }
+    for(let i=0; i<level*5; i++) {
+        let bX, bY, bValid = false;
+        while(!bValid) { bX = Math.random()*740+30; bY = Math.random()*540+30; if(!checkWall(bX, bY, 20)) bValid = true; }
+        batteries.push({ x: bX, y: bY });
+    }
+    enemy.x = 20; enemy.y = 20;
+    let rawSpeed = (gameMode === 'easy' ? 1.0 : gameMode === 'medium' ? 1.6 : 2.4) + (level * 0.4);
+    enemy.speed = Math.min(3.2, rawSpeed);
+}
+
+function castRay(startX, startY, angle, maxDist) {
+    let step = 5; 
+    for (let d = 0; d < maxDist; d += step) {
+        let rayX = startX + Math.cos(angle) * d;
+        let rayY = startY + Math.sin(angle) * d;
+        if (checkWall(rayX, rayY, 4)) return d;
+    }
+    return maxDist;
+}
+
+window.addEventListener('keydown', e => { 
+    keys[e.code] = true; 
+    if (e.code === 'KeyR' && isPlaying) { level = 1; spawnLevel(); }
+    if (e.code === 'KeyE' && gameOver) { returnToMenu(); }
+    if (e.code === 'Space' && isPlaying && !gameOver && !pulseActive) {
+        if (batteryLife >= pulseCost) { pulseActive = true; batteryLife -= pulseCost; playPulseSound(); setTimeout(() => { pulseActive = false; }, 500); }
+    }
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('mousemove', e => { const rect = canvas.getBoundingClientRect(); mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top; });
+
+function update() {
+    if(!isPlaying || gameOver) return;
+    batteryLife -= drainBase;
+    if (batteryLife <= 0) { batteryLife = 0; gameOver = true; deathReason = "POWER FAILURE"; playDeathSound(); }
+    
+    // BOUNDARIES
+    let nextX = player.x, nextY = player.y;
+    if(keys['KeyW']) nextY -= player.speed; if(keys['KeyS']) nextY += player.speed;
+    if(keys['KeyA']) nextX -= player.speed; if(keys['KeyD']) nextX += player.speed;
+    if (!checkWall(nextX, player.y, player.size)) player.x = Math.max(10, Math.min(790, nextX));
+    if (!checkWall(player.x, nextY, player.size)) player.y = Math.max(10, Math.min(590, nextY));
+    
+    let dx = enemy.x - player.x, dy = enemy.y - player.y, dist = Math.sqrt(dx*dx + dy*dy);
+    shake = dist < 150 ? (150 - dist) / 12 : 0;
+    
+    let angleToMouse = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+    let angleToEnemy = Math.atan2(dy, dx);
+    let diff = Math.abs(angleToMouse - angleToEnemy);
+    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+    let wallDist = castRay(player.x, player.y, angleToEnemy, dist);
+    let isVisible = wallDist >= dist - 15;
+    let isStunned = (isVisible && diff < beamWid && dist < beamLen && batteryLife > 0 && !pulseActive);
+    
+    if(isStunned) {
+        playStunSound();
+        footstepTimer = 0; 
+    } else {
+        enemy.x += (player.x - enemy.x) / dist * enemy.speed;
+        enemy.y += (player.y - enemy.y) / dist * enemy.speed;
+        footstepTimer++;
+        let stepRate = 35 - (enemy.speed * 5);
+        if(footstepTimer >= stepRate) {
+            playFootstep(dist, angleToEnemy);
+            footstepTimer = 0;
+        }
+    }
+
+    for(let i = batteries.length - 1; i >= 0; i--) {
+        if(Math.hypot(player.x - batteries[i].x, player.y - batteries[i].y) < 20) {
+            batteries.splice(i, 1); collected++;
+            playCollectSound();
+            batteryLife = Math.min(100, batteryLife + 10);
+            break; 
+        }
+    }
+    if(dist < 18) { gameOver = true; deathReason = "STALKER CONTACT"; playDeathSound(); }
+    
+    if(collected >= (level * 5)) { 
+        level++; 
+        if (level > 5) { alert("VICTORY!"); returnToMenu(); } 
+        else spawnLevel(); 
+    }
+    
+    document.getElementById('lvl').innerText = `ZONE: ${level}/5`;
+    document.getElementById('bat').innerText = `POWER: ${Math.max(0, Math.ceil(batteryLife))}%`;
+    document.getElementById('cnt').innerText = `CELLS: ${collected}/${level*5}`;
+}
+
+function draw() {
+    ctx.save(); if (shake > 0) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if(isPlaying) {
+        let angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+        ctx.save(); ctx.beginPath();
+        if(pulseActive) { ctx.arc(player.x, player.y, 1000, 0, Math.PI*2); } 
+        else {
+            ctx.moveTo(player.x, player.y);
+            for(let i = angle - beamWid; i < angle + beamWid; i += 0.04) {
+                let d = castRay(player.x, player.y, i, beamLen); ctx.lineTo(player.x + Math.cos(i)*d, player.y + Math.sin(i)*d);
+            }
+            ctx.moveTo(player.x, player.y); 
+            for(let i = 0; i < Math.PI*2; i += 0.4) {
+                let d = castRay(player.x, player.y, i, 45); ctx.lineTo(player.x + Math.cos(i)*d, player.y + Math.sin(i)*d);
+            }
+        }
+        ctx.closePath(); ctx.clip();
+        ctx.fillStyle = '#111'; walls.forEach(w => ctx.fillRect(w.x, w.y, w.w, w.h));
+        ctx.fillStyle = '#fff'; batteries.forEach(b => ctx.fillRect(b.x-4, b.y-6, 8, 12));
+        ctx.fillStyle = '#f00'; ctx.fillRect(enemy.x-9, enemy.y-9, 18, 18);
+        if(!pulseActive) {
+            let grad = ctx.createRadialGradient(player.x, player.y, 0, player.x, player.y, beamLen);
+            grad.addColorStop(0, `rgba(255, 255, 230, ${0.4 * (batteryLife/100)})`);
+            grad.addColorStop(0.7, `rgba(255, 255, 230, ${0.1 * (batteryLife/100)})`);
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad; ctx.fillRect(0,0,800,600);
+        }
+        ctx.restore();
+        ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(player.x, player.y, 8, 0, Math.PI*2); ctx.fill();
+    }
+    if(gameOver) {
+        ctx.fillStyle = "rgba(0,0,0,0.85)"; ctx.fillRect(0,0,800,600); ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+        ctx.font = "24px Courier New"; ctx.fillText(deathReason, 400, 260);
+        ctx.font = "16px Courier New"; ctx.fillText("PRESS [R] TO REBOOT | [E] TO QUIT", 400, 310);
+    }
+    ctx.restore();
+}
+function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+</script>
+</body>
+</html>
